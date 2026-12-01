@@ -77,3 +77,18 @@
    * **Under `npm start`:** `/movies/2` was prerendered at build time via `generateStaticParams` (`● SSG`), so its HTML is already built and served instantly without triggering `loading.tsx`. Meanwhile, `/movies` still has `export const dynamic = "force-dynamic"` (`ƒ Dynamic`), so it re-renders on every request, waits for `getMovies()`, and displays `loading.tsx` while streaming.
 
 
+
+## Lab 4, part 1
+
+1. **After `npm run build` with the API running, the terminal of the API shows 7 calls. Which calls are they? `generateMetadata` and the page of a movie both call `getMovie`: why does the API receive only one call for each movie?**
+   * **The 7 calls:** 1 call to `GET /api/movies` made by `generateStaticParams` to discover all movie IDs, followed by 6 calls to `GET /api/movies/1` through `GET /api/movies/6` to prerender each individual movie page (`/movies` itself is `force-dynamic`, so it is not called during the build).
+   * **Why only one call per movie:** Next.js automatically deduplicates identical `GET` `fetch` requests within the same render pass (**Request Memoization**). When `generateMetadata` calls `getMovie(id)`, Next.js caches the result in memory for that render so `MoviePage` reuses it instead of sending a second network request.
+
+2. **In break 3, where did the value of `MOVIES_API_KEY` end up, who can read it, and where should the key be used instead?**
+   * **Where it ended up:** Inside the prerendered HTML files (`.next/server/app/movies/...`), because Client Components are also rendered to HTML on the server where all `.env.local` variables exist.
+   * **Who can read it:** Any visitor who loads the page or inspects the HTML source (`View Source` or `curl`).
+   * **Where it should be used instead:** Exclusively inside server-side code—such as `lib/movies.ts` (protected by `import "server-only"`), Server Components, Server Actions, or Route Handlers—for instance in an HTTP `Authorization` header, never rendered into JSX or passed as props to a Client Component.
+
+3. **Explain in your own words why Next.js refuses a function as a prop (break 1) and a `server-only` import in a Client Component (break 2).**
+   * **Function prop (Break 1):** Server Components send props to Client Components by serializing them into the RSC payload over the network. Only serializable data (strings, numbers, booleans, plain objects/arrays) can be transmitted; functions are executable code and cannot be serialized.
+   * **`server-only` import (Break 2):** Client Components are bundled into JavaScript and downloaded by the browser. Marking a module with `import "server-only"` tells the Next.js bundler to fail the build if a Client Component imports and uses it, preventing sensitive server logic, internal endpoints, or credentials from leaking into public client bundles.
